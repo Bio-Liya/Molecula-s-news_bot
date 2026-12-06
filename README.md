@@ -26,15 +26,15 @@ unseen papers.
    and `TELEGRAM_CHAT_ID` (numeric private chat ID or `@channelusername`).
    Never commit tokens. For a private chat, obtain its ID from Telegram's
    Bot API getUpdates after messaging the bot; keep the token out of shared logs.
-3. Under Actions → Daily Telegram digest → Run workflow, leave `send` false
+3. Under Actions → Weekly Telegram digest → Run workflow, leave `send` false
    for a preview. Then run with `send` true for a delivery test.
-4. Automatic delivery is scheduled daily at 06:07 UTC / 09:07 Moscow.
+4. Automatic delivery is scheduled every Monday at 06:07 UTC / 09:07 Moscow.
    GitHub can delay scheduled jobs; this is not an exact-time scheduler.
 
 ## Content and cost
 
 Europe PMC's free API supplies English PubMed-indexed papers with DOIs.
-Up to five papers, with fixed topic priorities. First look back three days;
+Up to five papers, with fixed topic priorities. First look at the previous seven complete calendar days;
 if fewer than three items qualify, fill from the past 90 days, labeled Trend
 watch. Reviews, meta-analyses, editorials and comments are excluded. Publication
 type metadata is imperfect, so this filter cannot guarantee study design.
@@ -54,7 +54,7 @@ automatic excerpt, not a full-text analysis or an AI rewrite. Missing abstracts
 are explicitly marked; no claims are inferred from titles. Trend watch is
 recent research discovery, not a statistically measured trend ranking.
 No fabricated news, no repeat DOIs while retained in the last 2,000-item history.
-If all sources fail the job fails instead of reporting a quiet day.
+If all sources fail the job fails instead of reporting a quiet week.
 
 No LLM, paid APIs, server, dependency packages, cache or stored artifacts.
 Standard GitHub-hosted runners are free for this public repository under
@@ -62,14 +62,13 @@ GitHub's current billing policy. Expected operating cost: 0 RUB/month.
 Recheck billing if changing visibility or runner type.
 
 Delivery history is committed to state.json only after Telegram confirms
-success. Concurrent jobs are serialized. Scheduled and manual sends have independent
-same-day delivery slots: a manual test never suppresses the morning digest.
-Each mode skips its own same-day reruns. The legacy last_date field is retained
+success. Concurrent jobs are serialized. Scheduled sends are limited to one per Moscow calendar week, Monday through Sunday.
+Manual sends remain limited to one per day and do not suppress the scheduled digest. The legacy last_date field is retained
 for compatibility but does not suppress delivery after this migration.
 If sending succeeds but saving history fails, manual reruns may duplicate the
 message: check Telegram first. Uncertain sends are not automatically retried.
 Public repository schedules may be disabled after 60 days without activity;
-successful daily history commits normally provide activity. Monitor Actions
+successful weekly history commits normally provide activity. Monitor Actions
 failures and re-enable schedules if disabled.
 
 ## Local checks
@@ -95,7 +94,7 @@ shown in the message.
 This is a journal-level filter, not an assessment of an individual study.
 
 SCImago's official export rejects automated downloads from Actions (HTTP 403).
-The daily workflow uses the checked-in validated snapshot scimago.json.gz.
+The weekly workflow uses the checked-in validated snapshot scimago.json.gz.
 Imported 29,381 journal records from the user-supplied 2024 official CSV on
 2026-10-22. Source CSV SHA-256:
 5054289ee269d611a63322bcc71226e8430b43e8535a1fd4577b630af5a5bd18.

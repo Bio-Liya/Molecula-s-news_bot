@@ -1,14 +1,33 @@
 import datetime as dt
 import unittest
-from digest import select, render, summarize, TOPICS, PRIORITY_TIERS, author_countries
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
+from digest import (select, render, summarize, TOPICS, PRIORITY_TIERS,
+                    author_countries, search, already_delivered)
 
 
 class DigestTests(unittest.TestCase):
+    def test_search_covers_previous_seven_complete_days(self):
+        with patch('digest.request_json', return_value={'resultList': {'result': []}}) as get:
+            search('Liquid biopsy', 7, dt.date(2026, 12, 7))
+        query = parse_qs(urlsplit(get.call_args.args[0]).query)['query'][0]
+        self.assertIn('FIRST_PDATE:[2026-11-30 TO 2026-12-06]', query)
+
+    def test_scheduled_slot_is_weekly_but_manual_slot_is_daily(self):
+        monday = dt.date(2026, 12, 7)
+        prior = {'last_scheduled_date': '2026-12-06', 'last_manual_date': '2026-12-07'}
+        self.assertFalse(already_delivered(prior, monday, False))
+        self.assertTrue(already_delivered(prior, monday, True))
+        sent = {'last_scheduled_date': '2026-12-07'}
+        self.assertTrue(already_delivered(sent, dt.date(2026, 12, 9), False))
+        self.assertFalse(already_delivered(sent, dt.date(2026, 12, 14), False))
+        self.assertFalse(already_delivered(sent, monday, True))
+
     def test_fallback_and_duplicate_filter(self):
         calls = []
         def fetch(topic, days, today):
             calls.append(days)
-            return [] if days == 3 else [{'doi': '10.1/' + topic, 'title': topic}]
+            return [] if days == 7 else [{'doi': '10.1/' + topic, 'title': topic}]
         items = select(fetch, [], dt.date(2026, 10, 22))
         self.assertEqual(len(items), 5)
         self.assertTrue(all(label == 'Trend watch' for _, label, _ in items))
@@ -71,7 +90,7 @@ class DigestTests(unittest.TestCase):
 
     def test_trend_watch_keeps_priority_order(self):
         def fetch(topic, days, today):
-            return [] if days == 3 else [{'doi': '10.1/' + topic, 'title': topic}]
+            return [] if days == 7 else [{'doi': '10.1/' + topic, 'title': topic}]
         items = select(fetch, [], dt.date(2026, 10, 22))
         self.assertEqual([topic for topic, _, _ in items],
                          ['Liquid biopsy', 'Medical genetics', 'mRNA vaccines', 'ML in biology', 'Bioinformatics'])

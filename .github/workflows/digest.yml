@@ -1,10 +1,10 @@
-name: Daily Telegram digest
+name: Weekly Telegram digest
 on:
   push:
     paths-ignore:
       - 'state.json'
   schedule:
-    - cron: '7 6 * * *'
+    - cron: '7 6 * * 1'
   workflow_dispatch:
     inputs:
       send:

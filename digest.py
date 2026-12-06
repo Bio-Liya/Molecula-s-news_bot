@@ -42,8 +42,9 @@ def request_json(url, data=None):
 
 def search(topic, days, today):
     start = today - dt.timedelta(days=days)
+    end = today - dt.timedelta(days=1)
     query = (f'({TOPICS[topic]}) AND LANG:eng AND SRC:MED '
-             f'AND FIRST_PDATE:[{start} TO {today}] '
+             f'AND FIRST_PDATE:[{start} TO {end}] '
              'AND HAS_DOI:Y NOT PUB_TYPE:"Review" '
              'NOT PUB_TYPE:"Systematic Review" NOT PUB_TYPE:"Meta-Analysis" '
              'NOT PUB_TYPE:"Editorial" NOT PUB_TYPE:"Comment"')
@@ -61,7 +62,7 @@ def key(paper):
 def select(fetch, seen, today, journal_index=None):
     chosen, used = [], set(seen)
     topics = [topic for tier in PRIORITY_TIERS for topic in tier]
-    for days, label in ((3, 'Recent research'), (90, 'Trend watch')):
+    for days, label in ((7, 'Recent research'), (90, 'Trend watch')):
         for topic in topics:
             for paper in fetch(topic, days, today):
                 if not paper.get('doi') or not paper.get('title'):
@@ -198,7 +199,7 @@ def article_links(paper):
 def render(items, today):
     lines = [f'<b>Research digest {today.strftime("%d.%m.%Y")}</b>', '']
     if not items:
-        lines.append('No new papers to share today.')
+        lines.append('No new papers to share in this edition.')
     for _, _, paper in items:
         lines.extend([f'<b>{html.escape(shorten(plain_text(paper["title"]), 240))}</b>',
                       html.escape(summarize(paper)),
@@ -206,16 +207,25 @@ def render(items, today):
     return '\n'.join(lines).rstrip()
 
 
+def already_delivered(state, today, manual):
+    date_key = 'last_manual_date' if manual else 'last_scheduled_date'
+    last_date = state.get(date_key)
+    if manual or not last_date:
+        return last_date == str(today)
+    week_start = today - dt.timedelta(days=today.weekday())
+    return week_start <= dt.date.fromisoformat(last_date) <= today
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--dry-run', action='store_true')
-    parser.add_argument('--manual', action='store_true', help='Manual delivery; does not consume the scheduled daily slot')
+    parser.add_argument('--manual', action='store_true', help='Manual delivery; does not consume the scheduled weekly slot')
     args = parser.parse_args()
     today = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=3)).date()
     state = json.loads(STATE.read_text()) if STATE.exists() else {'seen': [], 'last_date': None}
     delivery_key = 'last_manual_date' if args.manual else 'last_scheduled_date'
-    if state.get(delivery_key) == str(today) and not args.dry_run:
-        print('Already sent today for this delivery mode.')
+    if not args.dry_run and already_delivered(state, today, args.manual):
+        print('Already sent for this delivery slot.')
         return
     items = select(search, state['seen'], today, load_index())
     message = render(items, today)
